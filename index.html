@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>مستكشف الأجهزة السلكية</title>
+  <style>
+    body {
+      font-family: Tahoma, Arial, sans-serif;
+      background-color: #121212;
+      color: #ffffff;
+      text-align: center;
+      padding: 40px 20px;
+    }
+    button {
+      background-color: #007bff;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      margin: 10px;
+      font-size: 16px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    button:hover { background-color: #0056b3; }
+    #output {
+      margin-top: 25px;
+      background-color: #1e1e1e;
+      padding: 20px;
+      border-radius: 8px;
+      max-width: 700px;
+      margin-left: auto;
+      margin-right: auto;
+      text-align: right;
+      white-space: pre-wrap;
+      direction: ltr;
+      font-family: monospace;
+      min-height: 150px;
+      border: 1px solid #333;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>مستكشف الأجهزة المتصلة عبر السلك</h2>
+  <p>اضغط على أحد الأزرار لاختيار الجهاز المتصل عبر كابل USB:</p>
+
+  <button onclick="connectUSB()">فحص أي جهاز USB</button>
+  <button onclick="connectSerial()">الاتصال بجهاز تسلسلي (Serial / COM)</button>
+
+  <div id="output">في انتظار توصيل جهاز...</div>
+
+  <script>
+    const output = document.getElementById('output');
+
+    function log(text) {
+      output.textContent += '\n' + text;
+    }
+
+    // 1. للتعرف على أي جهاز مشبوك بـ USB
+    async function connectUSB() {
+      if (!navigator.usb) {
+        output.textContent = 'متصفحك لا يدعم WebUSB. استخدم Chrome أو Edge.';
+        return;
+      }
+      try {
+        const device = await navigator.usb.requestDevice({ filters: [] });
+        output.textContent = '✅ تم العثور على جهاز USB:\n';
+        log('الاسم (Product): ' + (device.productName || 'غير معروف'));
+        log('الشركة (Manufacturer): ' + (device.manufacturerName || 'غير معروف'));
+        log('الرقم التسلسلي (Serial): ' + (device.serialNumber || 'غير متاح'));
+        log('Vendor ID: ' + device.vendorId);
+        log('Product ID: ' + device.productId);
+      } catch (err) {
+        output.textContent = 'تم الإلغاء أو حدث خطأ: ' + err.message;
+      }
+    }
+
+    // 2. لقراءة البيانات المباشرة من الأجهزة التسلسلية (مثل Arduino أو الحساسات)
+    async function connectSerial() {
+      if (!navigator.serial) {
+        output.textContent = 'متصفحك لا يدعم Web Serial. استخدم Chrome أو Edge.';
+        return;
+      }
+      try {
+        const port = await navigator.serial.requestPort();
+        await port.open({ baudRate: 9600 });
+        output.textContent = '✅ تم الاتصال بالمنفذ التسلسلي! جاري قراءة البيانات...\n';
+
+        const textDecoder = new TextDecoderStream();
+        const readableStreamClosed = port.readable.pipeTo(textDecoder.writable);
+        const reader = textDecoder.readable.getReader();
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (value) log(value);
+        }
+      } catch (err) {
+        output.textContent = 'تم الإلغاء أو حدث خطأ: ' + err.message;
+      }
+    }
+  </script>
+
+</body>
+</html>
